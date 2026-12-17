@@ -1,0 +1,6 @@
+# Arquivo de escopo do API Shield.
+# Hosts fora de localhost só são testados se estiverem listados aqui.
+# Guarde junto com a autorização por escrito do dono da API.
+authorized-by: Nome de quem autorizou, cargo, data e número do ticket
+host: api.homologacao.exemplo.com
+host: api.homologacao.exemplo.com:8443

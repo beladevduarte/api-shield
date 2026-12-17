@@ -1,0 +1,33 @@
+# Laboratório local: a API vulnerável, o scanner e o OWASP ZAP na mesma rede.
+#   docker compose up -d bank
+#   docker compose run --rm shield
+#   docker compose --profile zap run --rm zap
+services:
+  bank:
+    build:
+      context: .
+      dockerfile: demo/VulnerableBank/Dockerfile
+    environment:
+      Bank__Secure: ${BANK_SECURE:-false}
+    ports:
+      - "127.0.0.1:8080:8080"   # só na máquina local: é uma API vulnerável de propósito
+
+  shield:
+    build:
+      context: .
+      dockerfile: src/ApiShield.Cli/Dockerfile
+    depends_on: [bank]
+    volumes:
+      - ./reports:/work/reports
+      - ./scripts:/scripts:ro
+    entrypoint: ["bash", "/scripts/demo-scan.sh", "http://bank:8080", "/work/reports"]
+    environment:
+      SHIELD: dotnet /app/api-shield.dll
+
+  zap:
+    profiles: ["zap"]
+    image: ghcr.io/zaproxy/zaproxy:stable
+    depends_on: [bank]
+    volumes:
+      - ./zap/out:/zap/wrk:rw
+    command: zap-api-scan.py -t http://bank:8080/openapi.json -f openapi -J zap-report.json -r zap-report.html -I
