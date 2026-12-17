@@ -21,3 +21,17 @@ jobs:
       - run: dotnet restore ApiShield.slnx
       - run: dotnet build ApiShield.slnx --no-restore -c Release
       - run: dotnet test ApiShield.slnx --no-build -c Release --logger "console;verbosity=normal"
+
+  zap-bridge:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: zap
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements-dev.txt
+      - run: ruff check .
+      - run: python -m pytest -q
