@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>api-shield</AssemblyName>
+    <RootNamespace>ApiShield.Cli</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\ApiShield.Core\ApiShield.Core.csproj" />
+  </ItemGroup>
+</Project>
