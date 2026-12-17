@@ -1,0 +1,80 @@
+{
+  "openapi": "3.0.3",
+  "info": { "title": "VulnerableBank", "version": "1.0.0", "description": "API de demonstração do API Shield." },
+  "servers": [{ "url": "http://localhost:8080" }],
+  "security": [{ "bearer": [] }],
+  "components": {
+    "securitySchemes": {
+      "bearer": { "type": "http", "scheme": "bearer", "bearerFormat": "JWT" }
+    },
+    "parameters": {
+      "AccountId": { "name": "id", "in": "path", "required": true, "schema": { "type": "integer" } }
+    },
+    "schemas": {
+      "Login": {
+        "type": "object",
+        "required": ["username", "password"],
+        "properties": { "username": { "type": "string" }, "password": { "type": "string" } }
+      },
+      "ProfileUpdate": {
+        "type": "object",
+        "properties": { "displayName": { "type": "string" } }
+      },
+      "Webhook": {
+        "type": "object",
+        "properties": { "url": { "type": "string", "format": "uri" }, "event": { "type": "string" } }
+      }
+    }
+  },
+  "paths": {
+    "/api/auth/login": {
+      "post": {
+        "tags": ["auth"],
+        "security": [],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Login" } } } },
+        "responses": { "200": { "description": "Token de acesso" }, "401": { "description": "Credenciais inválidas" } }
+      }
+    },
+    "/api/users/me": {
+      "get": { "tags": ["users"], "responses": { "200": { "description": "Perfil do usuário" } } },
+      "patch": {
+        "tags": ["users"],
+        "requestBody": { "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ProfileUpdate" } } } },
+        "responses": { "200": { "description": "Perfil atualizado" } }
+      }
+    },
+    "/api/accounts/{id}": {
+      "parameters": [{ "$ref": "#/components/parameters/AccountId" }],
+      "get": { "tags": ["accounts"], "responses": { "200": { "description": "Conta" }, "404": { "description": "Não encontrada" } } }
+    },
+    "/api/accounts/{id}/transactions": {
+      "parameters": [{ "$ref": "#/components/parameters/AccountId" }],
+      "get": { "tags": ["accounts"], "responses": { "200": { "description": "Extrato" } } }
+    },
+    "/api/admin/users": {
+      "get": {
+        "tags": ["admin"],
+        "x-required-role": "admin",
+        "responses": { "200": { "description": "Todos os usuários" }, "403": { "description": "Sem permissão" } }
+      }
+    },
+    "/api/products": {
+      "get": {
+        "tags": ["catalog"],
+        "security": [],
+        "parameters": [{ "name": "limit", "in": "query", "schema": { "type": "integer", "maximum": 100 } }],
+        "responses": { "200": { "description": "Produtos" } }
+      }
+    },
+    "/api/v1/legacy/export": {
+      "get": { "tags": ["legacy"], "deprecated": true, "responses": { "200": { "description": "Exportação antiga" } } }
+    },
+    "/api/webhooks": {
+      "post": {
+        "tags": ["integrations"],
+        "requestBody": { "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Webhook" } } } },
+        "responses": { "201": { "description": "Webhook registrado" } }
+      }
+    }
+  }
+}
