@@ -39,7 +39,8 @@ CATEGORY_BY_PLUGIN: dict[int, str] = {
 }
 
 TAG = re.compile(r"<[^>]+>")
-NUMERIC_SEGMENT = re.compile(r"/(\d+|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?=/|$)", re.IGNORECASE)
+UUID = r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+NUMERIC_SEGMENT = re.compile(rf"/(\d+|{UUID})(?=/|$)", re.IGNORECASE)
 
 
 def clean(text: str) -> str:
