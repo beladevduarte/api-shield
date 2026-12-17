@@ -1,0 +1,62 @@
+{
+  "@programName": "ZAP",
+  "@version": "2.16.0",
+  "site": [
+    {
+      "@name": "http://bank:8080",
+      "alerts": [
+        {
+          "pluginid": "40018",
+          "alertRef": "40018",
+          "alert": "SQL Injection",
+          "name": "SQL Injection",
+          "riskcode": "3",
+          "confidence": "2",
+          "desc": "<p>SQL injection may be possible.</p>",
+          "instances": [
+            { "uri": "http://bank:8080/api/accounts/101?sort=name", "method": "GET", "param": "sort", "evidence": "" },
+            { "uri": "http://bank:8080/api/accounts/102?sort=name", "method": "GET", "param": "sort", "evidence": "" }
+          ],
+          "solution": "<p>Use prepared statements.</p>",
+          "cweid": "89"
+        },
+        {
+          "pluginid": "10021",
+          "alertRef": "10021",
+          "alert": "X-Content-Type-Options Header Missing",
+          "name": "X-Content-Type-Options Header Missing",
+          "riskcode": "1",
+          "confidence": "2",
+          "desc": "<p>The Anti-MIME-Sniffing header &quot;X-Content-Type-Options&quot; was not set.</p>",
+          "instances": [{ "uri": "http://bank:8080/api/products", "method": "GET", "param": "x-content-type-options" }],
+          "solution": "<p>Set the header to nosniff.</p>",
+          "cweid": "693"
+        },
+        {
+          "pluginid": "10024",
+          "alertRef": "10024",
+          "alert": "Information Disclosure - Sensitive Information in URL",
+          "name": "Information Disclosure - Sensitive Information in URL",
+          "riskcode": "1",
+          "confidence": "2",
+          "desc": "<p>The request appeared to contain sensitive information.</p>",
+          "instances": [{ "uri": "http://bank:8080/api/users/0c9a7f42-1b6c-4d39-9a3e-4b8f1d2c7e10/token", "method": "GET" }],
+          "solution": "<p>Do not pass sensitive information in URIs.</p>",
+          "cweid": "200"
+        },
+        {
+          "pluginid": "10096",
+          "alertRef": "10096",
+          "alert": "Timestamp Disclosure",
+          "name": "Timestamp Disclosure",
+          "riskcode": "0",
+          "confidence": "0",
+          "desc": "falso positivo",
+          "instances": [{ "uri": "http://bank:8080/api/products", "method": "GET" }],
+          "solution": "",
+          "cweid": "200"
+        }
+      ]
+    }
+  ]
+}
