@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/ApiShield.Core/ApiShield.Core.csproj" />
+    <Project Path="src/ApiShield.Cli/ApiShield.Cli.csproj" />
+  </Folder>
+  <Folder Name="/demo/">
+    <Project Path="demo/VulnerableBank/VulnerableBank.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/ApiShield.Tests/ApiShield.Tests.csproj" />
+  </Folder>
+</Solution>
