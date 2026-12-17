@@ -1,0 +1,79 @@
+name: dast
+
+# Sobe a VulnerableBank nos dois modos e roda o API Shield e o OWASP ZAP.
+# O modo vulnerável precisa reprovar e o modo seguro precisa passar: é o teste
+# de que o scanner encontra as falhas e de que as correções funcionam.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [vulneravel, seguro]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet build ApiShield.slnx -c Release
+
+      - name: Subir a VulnerableBank
+        env:
+          Bank__Secure: ${{ matrix.mode == 'seguro' }}
+        run: |
+          dotnet run --project demo/VulnerableBank -c Release --no-build --urls http://localhost:8080 > bank.log 2>&1 &
+
+      - name: API Shield
+        id: shield
+        env:
+          SHIELD: dotnet src/ApiShield.Cli/bin/Release/net10.0/api-shield.dll
+        run: |
+          set +e
+          scripts/demo-scan.sh http://localhost:8080 reports --fail-on medium
+          echo "code=$?" >> "$GITHUB_OUTPUT"
+
+      - name: Resultado esperado
+        run: |
+          code=${{ steps.shield.outputs.code }}
+          if [ "${{ matrix.mode }}" = "vulneravel" ] && [ "$code" != "2" ]; then
+            echo "O scan deveria reprovar a API vulnerável (código 2), saiu $code"; exit 1
+          fi
+          if [ "${{ matrix.mode }}" = "seguro" ] && [ "$code" != "0" ]; then
+            echo "O scan deveria aprovar a API corrigida, saiu $code"; exit 1
+          fi
+
+      - name: OWASP ZAP (API scan)
+        if: matrix.mode == 'vulneravel'
+        run: |
+          ZAP_NETWORK=host zap/run-zap.sh http://localhost:8080/openapi.json zap/out
+          dotnet src/ApiShield.Cli/bin/Release/net10.0/api-shield.dll merge \
+            --report reports/report.json --findings zap/out/zap-findings.json --out reports
+
+      - name: Enviar SARIF ao Code Scanning
+        if: matrix.mode == 'vulneravel' && github.event_name != 'pull_request'
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: reports/report.sarif
+          category: api-shield
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: relatorio-${{ matrix.mode }}
+          path: |
+            reports/
+            zap/out/
+            bank.log
