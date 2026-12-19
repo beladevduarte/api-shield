@@ -1,15 +1,33 @@
 # API Shield
 
+[![ci](https://github.com/beladevduarte/api-shield/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/beladevduarte/api-shield/actions/workflows/ci.yml)
+[![dast](https://github.com/beladevduarte/api-shield/actions/workflows/dast.yml/badge.svg?branch=main)](https://github.com/beladevduarte/api-shield/actions/workflows/dast.yml)
+
 Scanner de segurança de APIs guiado pelo contrato OpenAPI. Lê as rotas, entende
 quais exigem autenticação e testa as falhas do **OWASP API Security Top 10
 (2023)** que scanners genéricos não pegam sem contexto: um usuário lendo dados de
 outro, usuário comum chamando rota administrativa, campo privilegiado aceito na
 escrita, JWT forjável. Os achados do **OWASP ZAP** entram no mesmo relatório.
 
+> *API security scanner driven by the OpenAPI contract. It finds the authorization flaws of the OWASP API Security Top 10 that generic scanners miss, and reports them as HTML, Markdown and SARIF. C#, Python, OWASP ZAP and Docker.*
+
+![Relatório do API Shield com nota F: JWT sem assinatura aceito e segredo fraco, com evidência e correção](docs/telas/relatorio.png)
+
 **Stack:** C# / .NET 10 · Python · OWASP ZAP · Docker · GitHub Actions
 
 > Use somente em APIs suas ou com autorização por escrito do dono. O scanner
 > recusa qualquer host fora de `localhost` que não esteja num arquivo de escopo.
+
+## O resultado
+
+O repositório traz uma API de banco com falhas plantadas e a mesma API corrigida. O pipeline roda o scanner e o OWASP ZAP nas duas:
+
+| | Nota | Crítica | Alta | Média |
+|---|---|---|---|---|
+| VulnerableBank com falhas | **F** | 2 | 8 | 4 |
+| VulnerableBank corrigida | **A** | 0 | 0 | 0 |
+
+Se a versão com falhas passar, ou a corrigida reprovar, o CI quebra. A imagem acima é o relatório gerado por essa execução.
 
 ## O que é verificado
 
