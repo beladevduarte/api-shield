@@ -76,11 +76,22 @@ public static class OpenApiLoader
         foreach (var media in content.EnumerateObject())
         {
             if (!media.Value.TryGetProperty("schema", out var schema)) continue;
-            schema = Resolve(root, schema);
-            if (schema.TryGetProperty("properties", out var props))
-                return props.EnumerateObject().Select(x => x.Name).ToList();
+            var names = Properties(root, schema).Distinct().ToList();
+            if (names.Count > 0) return names;
         }
         return [];
+    }
+
+    /// <summary>Propriedades do esquema, somando as partes de allOf (herança no OpenAPI).</summary>
+    private static IEnumerable<string> Properties(JsonElement root, JsonElement schema, int depth = 0)
+    {
+        if (depth > 10) yield break;
+        schema = Resolve(root, schema);
+        if (schema.TryGetProperty("properties", out var props))
+            foreach (var p in props.EnumerateObject()) yield return p.Name;
+        if (schema.TryGetProperty("allOf", out var parts))
+            foreach (var part in parts.EnumerateArray())
+                foreach (var name in Properties(root, part, depth + 1)) yield return name;
     }
 
     /// <summary>Segue $ref locais (#/components/...).</summary>

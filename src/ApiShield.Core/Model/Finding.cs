@@ -64,6 +64,8 @@ public sealed record ScanReport
     public required int Requests { get; init; }
     public required IReadOnlyList<Finding> Findings { get; init; }
     public IReadOnlyList<string> Notes { get; init; } = [];
+    /// <summary>Verificações que não puderam ser concluídas. Com itens aqui, a ausência de achados não prova nada.</summary>
+    public IReadOnlyList<string> Inconclusive { get; init; } = [];
 
     public int Count(Severity s) => Findings.Count(f => f.Severity == s);
 

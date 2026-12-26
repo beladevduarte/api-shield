@@ -35,6 +35,8 @@ public sealed class Scanner
         using var http = new ScanHttpClient(target, scope, handler, delay);
         var ctx = new ScanContext(spec, http, options);
         var findings = new List<Finding>();
+        if (BasePathMissing(spec, target) is { } basePath)
+            ctx.Inconclusive.Add($"O contrato publica as rotas sob {basePath}, que não está em --target. As rotas testadas podem não existir.");
 
         foreach (var check in checks ?? DefaultChecks())
         {
@@ -50,8 +52,13 @@ public sealed class Scanner
             catch (Exception e) when (e is not OperationCanceledException)
             {
                 // Uma verificação com problema não derruba o scan inteiro.
-                ctx.Notes.Add($"{check.Name} falhou: {e.Message}");
+                ctx.Inconclusive.Add($"{check.Name} falhou: {e.Message}");
             }
+
+            // Alvo fora do ar não tem achado nenhum, e sem esta parada sairia com nota A.
+            var history = http.History;
+            if (history.Count > 0 && history.All(x => x.Status == 0))
+                throw new HttpRequestException($"{target} não respondeu a nenhuma requisição: {history[0].Body}");
         }
 
         return new ScanReport
@@ -63,7 +70,16 @@ public sealed class Scanner
             Requests = http.RequestCount,
             Findings = Deduplicate(findings),
             Notes = ctx.Notes,
+            Inconclusive = ctx.Inconclusive,
         };
+    }
+
+    /// <summary>Caminho base do primeiro servidor do contrato, quando o alvo informado não o inclui.</summary>
+    private static string? BasePathMissing(ApiSpec spec, Uri target)
+    {
+        if (spec.Servers.Count == 0 || !Uri.TryCreate(target, spec.Servers[0], out var server)) return null;
+        var path = server.AbsolutePath.TrimEnd('/');
+        return path.Length == 0 || target.AbsolutePath.TrimEnd('/').EndsWith(path, StringComparison.OrdinalIgnoreCase) ? null : path;
     }
 
     private static List<Finding> Deduplicate(IEnumerable<Finding> findings) =>

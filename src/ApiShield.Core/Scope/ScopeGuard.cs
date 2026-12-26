@@ -1,3 +1,5 @@
+using System.Net;
+
 namespace ApiShield.Scope;
 
 /// <summary>
@@ -33,9 +35,10 @@ public sealed class ScopeGuard
             throw new OutOfScopeException(uri);
     }
 
+    /// <remarks>O IP é interpretado, não comparado como texto: 127.exemplo.com é um domínio qualquer.</remarks>
     public static bool IsLocal(string host) =>
-        host is "localhost" or "::1" or "[::1]"
-        || host.StartsWith("127.", StringComparison.Ordinal)
+        host is "localhost"
+        || IPAddress.TryParse(host.Trim('[', ']'), out var ip) && IPAddress.IsLoopback(ip)
         || host.EndsWith(".localhost", StringComparison.Ordinal)
         || !host.Contains('.') && !host.Contains(':');
 

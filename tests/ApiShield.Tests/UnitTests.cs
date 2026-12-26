@@ -43,7 +43,10 @@ public class ScopeGuardTests
     [InlineData("http://localhost:8080/", true)]
     [InlineData("http://127.0.0.1/", true)]
     [InlineData("http://bank:8080/", true)] // serviço do docker compose
+    [InlineData("http://[::1]:8080/", true)]
     [InlineData("https://api.exemplo.com/", false)]
+    [InlineData("https://127.exemplo.com/", false)] // domínio de terceiros que imita o loopback
+    [InlineData("https://localhost.exemplo.com/", false)]
     [InlineData("ftp://localhost/", false)]
     public void Only_local_targets_are_allowed_by_default(string url, bool allowed) =>
         Assert.Equal(allowed, new ScopeGuard([]).IsAllowed(new Uri(url)));
@@ -72,6 +75,59 @@ public class ScopeGuardTests
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct) =>
             Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK));
+    }
+}
+
+public class SameObjectTests
+{
+    [Theory]
+    [InlineData("""{"id":1,"dono":"ana","saldo":10,"em":"10:00"}""", """{"id":1,"dono":"ana","saldo":10,"em":"10:01"}""", true)]
+    [InlineData("""{"id":1,"dono":"ana","saldo":10}""", """{"id":2,"dono":"bia","saldo":99}""", false)] // mesmo tamanho, outro objeto
+    [InlineData("[]", "[]", false)] // lista filtrada pelo usuário: nada vazou
+    [InlineData("<p>a</p>", "<p>a</p>", true)]
+    [InlineData("<p>a</p>", "<p>b</p>", false)]
+    public void Compares_values_not_length(string owner, string other, bool same) =>
+        Assert.Equal(same, BolaCheck.SameObject(owner, other));
+}
+
+public class InconclusiveScanTests
+{
+    private static ApiSpec Spec(string server = "/") => new("t", "1", [server],
+    [
+        new Endpoint { Method = "GET", Path = "/contas/{id}", RequiresAuth = true, Parameters = [new("id", "path", true, "integer")] },
+    ]);
+
+    private static readonly ScanOptions Options = new()
+    {
+        TokenA = "a", TokenB = "b", OwnedIds = new Dictionary<string, string> { ["id"] = "1" },
+    };
+
+    private static Task<ScanReport> Scan(HttpMessageHandler handler, string server = "/") =>
+        Scanner.RunAsync(Spec(server), new Uri("http://localhost/"), new ScopeGuard([]), Options, handler, [new BolaCheck()]);
+
+    [Fact]
+    public async Task Target_that_never_answers_is_an_error_not_a_clean_report() =>
+        await Assert.ThrowsAsync<HttpRequestException>(() => Scan(new Handler(_ => throw new HttpRequestException("recusada"))));
+
+    [Fact]
+    public async Task Expired_token_leaves_bola_inconclusive()
+    {
+        var report = await Scan(new Handler(_ => new(System.Net.HttpStatusCode.Unauthorized)));
+        Assert.Empty(report.Findings);
+        Assert.Contains(report.Inconclusive, n => n.StartsWith("BOLA não concluído"));
+    }
+
+    [Fact]
+    public async Task Base_path_of_the_contract_missing_in_the_target_is_reported()
+    {
+        var report = await Scan(new Handler(_ => new(System.Net.HttpStatusCode.NotFound)), "https://api.exemplo.com/v2");
+        Assert.Contains(report.Inconclusive, n => n.Contains("/v2"));
+    }
+
+    private sealed class Handler(Func<HttpRequestMessage, HttpResponseMessage> respond) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct) =>
+            Task.FromResult(respond(request));
     }
 }
 
