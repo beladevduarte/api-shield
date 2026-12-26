@@ -146,4 +146,4 @@ cd zap && pip install -r requirements-dev.txt && python -m pytest -q
 
 ## Licença
 
-MIT
+Todos os direitos reservados. O código está público para leitura e avaliação; para reutilizar, peça autorização. Veja o arquivo [LICENSE](LICENSE).
