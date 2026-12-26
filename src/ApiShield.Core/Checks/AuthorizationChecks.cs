@@ -1,3 +1,4 @@
+using System.Text.Json;
 using ApiShield.Http;
 using ApiShield.Model;
 using ApiShield.Remediation;
@@ -22,13 +23,16 @@ public sealed class BolaCheck : IScanCheck
         }
 
         var findings = new List<Finding>();
+        int tried = 0, readable = 0;
         foreach (var e in ctx.Readable.Where(e => e.RequiresAuth && e.PathParameters.Any()))
         {
             var path = ctx.BuildPath(e);
             if (path is null) continue;
 
+            tried++;
             var owner = await ctx.Http.SendAsync(e.Method, path, o.TokenA, ct: ct);
             if (!owner.Ok) continue; // sem linha de base: A não lê o próprio objeto
+            readable++;
 
             var other = await ctx.Http.SendAsync(e.Method, path, o.TokenB, ct: ct);
             if (other.Ok && SameObject(owner.Body, other.Body))
@@ -48,15 +52,57 @@ public sealed class BolaCheck : IScanCheck
                 });
             }
         }
+        if (tried > 0 && readable == 0)
+            ctx.Inconclusive.Add("BOLA não concluído: o usuário A não conseguiu ler nenhum dos próprios objetos. Confira se o token venceu e os ids de --owned.");
         return findings;
     }
 
-    /// <summary>Respostas iguais ou quase iguais (mesmo objeto serializado).</summary>
-    private static bool SameObject(string a, string b)
+    /// <summary>
+    /// O mesmo objeto, comparado valor a valor. Tolera poucos campos que mudam a cada resposta
+    /// (horário, id de rastreio). Resposta sem nenhum dado, como uma lista filtrada, não vaza nada.
+    /// </summary>
+    internal static bool SameObject(string a, string b)
     {
-        if (a == b) return true;
-        var shorter = Math.Min(a.Length, b.Length);
-        return shorter > 0 && Math.Abs(a.Length - b.Length) <= shorter * 0.1;
+        if (TryLeaves(a) is not { } first || TryLeaves(b) is not { } second)
+            return a.Length > 0 && a == b;
+        if (first.Count == 0 || second.Count == 0) return false;
+        var equal = first.Count(x => second.TryGetValue(x.Key, out var v) && v == x.Value);
+        var all = first.Keys.Union(second.Keys).Count();
+        return equal >= all * 0.6;
+    }
+
+    private static Dictionary<string, string>? TryLeaves(string json)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            var leaves = new Dictionary<string, string>();
+            Collect(doc.RootElement, "$", leaves);
+            return leaves;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    private static void Collect(JsonElement e, string path, Dictionary<string, string> leaves)
+    {
+        switch (e.ValueKind)
+        {
+            case JsonValueKind.Object:
+                foreach (var p in e.EnumerateObject()) Collect(p.Value, $"{path}.{p.Name}", leaves);
+                break;
+            case JsonValueKind.Array:
+                var i = 0;
+                foreach (var item in e.EnumerateArray()) Collect(item, $"{path}[{i++}]", leaves);
+                break;
+            case JsonValueKind.Null:
+                break;
+            default:
+                leaves[path] = e.GetRawText();
+                break;
+        }
     }
 }
 

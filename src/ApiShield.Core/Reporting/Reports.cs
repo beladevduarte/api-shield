@@ -128,6 +128,13 @@ public static class Reports
             }
             sb.AppendLine();
         }
+        if (r.Inconclusive.Count > 0)
+        {
+            sb.AppendLine("## Não foi possível concluir");
+            sb.AppendLine();
+            foreach (var n in r.Inconclusive) sb.AppendLine($"- {n}");
+            sb.AppendLine();
+        }
         if (r.Notes.Count > 0)
         {
             sb.AppendLine("## Observações do scan");
@@ -182,6 +189,8 @@ public static class Reports
             if (f.Remediation.Length > 0) sb.Append($"<p class=\"fix\"><b>Como corrigir.</b> {E(f.Remediation)}</p>");
             sb.Append("</article>");
         }
+        if (r.Inconclusive.Count > 0)
+            sb.Append("<h2>Não foi possível concluir</h2><ul>").Append(string.Concat(r.Inconclusive.Select(n => $"<li>{E(n)}</li>"))).Append("</ul>");
         if (r.Notes.Count > 0)
             sb.Append("<h2>Observações</h2><ul>").Append(string.Concat(r.Notes.Select(n => $"<li>{E(n)}</li>"))).Append("</ul>");
         sb.Append("</main></body></html>");

@@ -21,6 +21,7 @@ const string Usage = """
       --scope <arquivo>        hosts autorizados além de localhost (veja scope.example.txt)
       --out <pasta>            onde gravar report.json, report.sarif, report.md e report.html (padrão: reports)
       --fail-on <severidade>   sai com código 2 se houver achado igual ou acima (info|low|medium|high|critical)
+                               e com código 3 se alguma verificação não pôde ser concluída
 
     api-shield merge --report <report.json> --findings <zap-findings.json> [--out <pasta>]
       junta achados do OWASP ZAP (convertidos por zap/zap_to_shield.py) ao relatório
@@ -48,13 +49,15 @@ catch (OutOfScopeException e)
 {
     return Fail(e.Message);
 }
-catch (Exception e) when (e is InvalidDataException or FileNotFoundException or ArgumentException or HttpRequestException)
+catch (Exception e) when (e is InvalidDataException or FileNotFoundException or ArgumentException or HttpRequestException
+    or FormatException or System.Text.Json.JsonException)
 {
     return Fail(e.Message);
 }
 
 static async Task<int> Scan(Dictionary<string, List<string>> o)
 {
+    var failOn = Threshold(o);
     var specArg = Required(o, "spec");
     var target = new Uri(Required(o, "target").TrimEnd('/') + "/");
     var scope = o.TryGetValue("scope", out var sc) ? ScopeGuard.FromFile(sc[0]) : new ScopeGuard([]);
@@ -64,7 +67,8 @@ static async Task<int> Scan(Dictionary<string, List<string>> o)
     if (Uri.TryCreate(specArg, UriKind.Absolute, out var specUri) && specUri.Scheme.StartsWith("http"))
     {
         scope.Ensure(specUri);
-        using var http = new HttpClient();
+        // Um redirecionamento levaria o download para um host que ninguém conferiu contra o escopo.
+        using var http = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false });
         specJson = await http.GetStringAsync(specUri);
     }
     else
@@ -89,16 +93,17 @@ static async Task<int> Scan(Dictionary<string, List<string>> o)
     var report = await Scanner.RunAsync(spec, target, scope, options, log: Console.WriteLine, delay: delay);
     var outDir = One(o, "out") ?? "reports";
     Write(report, outDir, specArg.StartsWith("http") ? "openapi.json" : specArg.Replace('\\', '/'));
-    return Summarize(report, One(o, "fail-on"));
+    return Summarize(report, failOn);
 }
 
 static int Merge(Dictionary<string, List<string>> o)
 {
+    var failOn = Threshold(o);
     var report = Reports.FromJson(File.ReadAllText(Required(o, "report")));
     var extra = System.Text.Json.JsonSerializer.Deserialize<List<Finding>>(File.ReadAllText(Required(o, "findings")), Reports.Json) ?? [];
     var merged = Reports.Merge(report, extra);
     Write(merged, One(o, "out") ?? "reports", "openapi.json");
-    return Summarize(merged, One(o, "fail-on"));
+    return Summarize(merged, failOn);
 }
 
 static void Write(ScanReport report, string dir, string specPath)
@@ -111,7 +116,15 @@ static void Write(ScanReport report, string dir, string specPath)
     Console.WriteLine($"Relatórios em {Path.GetFullPath(dir)}");
 }
 
-static int Summarize(ScanReport report, string? failOn)
+// Conferido antes do scan: um erro de digitação não pode custar o scan inteiro.
+static Severity? Threshold(Dictionary<string, List<string>> o) => One(o, "fail-on") switch
+{
+    null => null,
+    var text when Enum.TryParse<Severity>(text, ignoreCase: true, out var s) && Enum.IsDefined(s) => s,
+    var text => throw new ArgumentException($"--fail-on inválido: {text}"),
+};
+
+static int Summarize(ScanReport report, Severity? failOn)
 {
     Console.WriteLine();
     Console.WriteLine($"Nota {report.Grade} · {report.Findings.Count} achados " +
@@ -121,11 +134,12 @@ static int Summarize(ScanReport report, string? failOn)
         Console.WriteLine($"  [{Reports.Label(f.Severity),-7}] {f.RuleId,-22} {f.Endpoint}");
     foreach (var n in report.Notes)
         Console.WriteLine($"  obs: {n}");
+    foreach (var n in report.Inconclusive)
+        Console.WriteLine($"  incompleto: {n}");
 
-    if (failOn is null) return 0;
-    if (!Enum.TryParse<Severity>(failOn, ignoreCase: true, out var threshold))
-        return Fail($"--fail-on inválido: {failOn}");
-    return report.Findings.Any(f => f.Severity >= threshold) ? 2 : 0;
+    if (failOn is not { } threshold) return 0;
+    if (report.Findings.Any(f => f.Severity >= threshold)) return 2;
+    return report.Inconclusive.Count > 0 ? 3 : 0;
 }
 
 static Dictionary<string, List<string>> ParseArgs(string[] a)

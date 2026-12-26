@@ -56,7 +56,9 @@ o cabeçalho de autorização) e a correção com o trecho equivalente em ASP.NE
 usa terminal) e `report.sarif`, que o GitHub Code Scanning importa e mostra na
 aba Security do repositório. A nota vai de **A** (nada acima de informativo) a
 **F** (algum achado crítico). `--fail-on <severidade>` sai com código 2 para
-barrar o pipeline.
+barrar o pipeline, e com código 3 se uma verificação não pôde ser concluída (token
+vencido, contrato com caminho base diferente do alvo). Alvo que não responde é
+erro, não nota A.
 
 ## Laboratório: VulnerableBank
 

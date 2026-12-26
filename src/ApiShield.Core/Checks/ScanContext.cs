@@ -29,6 +29,8 @@ public sealed class ScanContext(ApiSpec spec, ScanHttpClient http, ScanOptions o
     public ScanHttpClient Http { get; } = http;
     public ScanOptions Options { get; } = options;
     public List<string> Notes { get; } = [];
+    /// <summary>O que devia ter sido testado e não foi. Diferente de Notes, impede o pipeline de aprovar.</summary>
+    public List<string> Inconclusive { get; } = [];
 
     private static readonly Regex PathParam = new(@"\{([^}]+)\}", RegexOptions.Compiled);
 
